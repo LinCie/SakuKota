@@ -1,0 +1,155 @@
+# Automatically merged with compose.yaml by modern Compose providers.
+# Default: core services only. Enable observability with its profile and API
+# telemetry environment variables (see deployment instructions).
+x-resource-defaults: &resource-defaults
+  pids_limit: 128
+  logging:
+    driver: json-file
+    options:
+      max-size: "2m"
+
+x-go-defaults: &go-defaults
+  GOMAXPROCS: "1"
+  GOGC: "50"
+
+services:
+  postgres:
+    <<: *resource-defaults
+    cpus: 0.35
+    mem_limit: 256m
+    memswap_limit: 256m
+    shm_size: 32m
+    command:
+      - postgres
+      - -c
+      - shared_buffers=32MB
+      - -c
+      - work_mem=1MB
+      - -c
+      - maintenance_work_mem=16MB
+      - -c
+      - autovacuum_work_mem=8MB
+      - -c
+      - effective_cache_size=96MB
+      - -c
+      - max_connections=20
+      - -c
+      - max_parallel_workers=0
+      - -c
+      - max_parallel_workers_per_gather=0
+      - -c
+      - autovacuum_max_workers=1
+      - -c
+      - wal_buffers=1MB
+      - -c
+      - jit=off
+
+  redis:
+    <<: *resource-defaults
+    cpus: 0.10
+    mem_limit: 64m
+    memswap_limit: 64m
+    pids_limit: 32
+    command:
+      - redis-server
+      - --maxmemory
+      - 24mb
+      - --maxmemory-policy
+      - noeviction
+      - --maxclients
+      - "50"
+      - --io-threads
+      - "1"
+
+  garage:
+    <<: *resource-defaults
+    cpus: 0.25
+    mem_limit: 192m
+    memswap_limit: 192m
+    environment:
+      TOKIO_WORKER_THREADS: "2"
+
+  init:
+    <<: *resource-defaults
+    cpus: 0.25
+    # Includes Python-based AWS CLI, Garage CLI and Go migrations.
+    mem_limit: 256m
+    memswap_limit: 256m
+    environment:
+      <<: *go-defaults
+      GOMEMLIMIT: "96MiB"
+      TOKIO_WORKER_THREADS: "2"
+      AWS_PAGER: ""
+
+  api:
+    <<: *resource-defaults
+    cpus: 0.35
+    mem_limit: 192m
+    memswap_limit: 192m
+    environment:
+      <<: *go-defaults
+      GOMEMLIMIT: "112MiB"
+      # The Go API already treats an empty value as disabled.
+      METRICS_ADDR: ${METRICS_ADDR:-}
+      PPROF_ADDR: ${PPROF_ADDR:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: ${OTEL_EXPORTER_OTLP_LOGS_ENDPOINT:-}
+
+  web:
+    <<: *resource-defaults
+    cpus: 0.10
+    mem_limit: 64m
+    memswap_limit: 64m
+    # Upstream nginx may use one worker per visible logical CPU.
+    pids_limit: 256
+
+  prometheus:
+    <<: *resource-defaults
+    profiles: [observability]
+    cpus: 0.25
+    mem_limit: 256m
+    memswap_limit: 256m
+    environment:
+      <<: *go-defaults
+      GOMEMLIMIT: "160MiB"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=24h
+      - --storage.tsdb.retention.size=256MB
+      - --query.max-concurrency=2
+      - --query.max-samples=1000000
+      - --query.timeout=30s
+
+  grafana:
+    <<: *resource-defaults
+    profiles: [observability]
+    cpus: 0.25
+    mem_limit: 192m
+    memswap_limit: 192m
+    environment:
+      <<: *go-defaults
+      GOMEMLIMIT: "128MiB"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+
+  tempo:
+    <<: *resource-defaults
+    profiles: [observability]
+    cpus: 0.35
+    mem_limit: 384m
+    memswap_limit: 384m
+    environment:
+      <<: *go-defaults
+      GOMEMLIMIT: "256MiB"
+
+  loki:
+    <<: *resource-defaults
+    profiles: [observability]
+    cpus: 0.35
+    mem_limit: 384m
+    memswap_limit: 384m
+    environment:
+      <<: *go-defaults
+      GOMEMLIMIT: "256MiB"
