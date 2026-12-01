@@ -20,7 +20,7 @@ services:
   redis:
     image: docker.io/library/redis:8-alpine
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -34,8 +34,8 @@ services:
     environment:
       GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:-ab585f3faae621737dbe043edb29dfe69a95d3194d76218cda428e47c2f25338}
     ports:
-      - "3900:3900"
-      - "3902:3902"
+      - "127.0.0.1:3900:3900"
+      - "127.0.0.1:3902:3902"
     volumes:
       - ./docker/garage/garage.toml:/etc/garage.toml:ro
       - garage_meta:/var/lib/garage/meta
@@ -95,14 +95,14 @@ services:
       context: .
       dockerfile: docker/frontend/Dockerfile
     ports:
-      - "${WEB_PORT:-8081}:8080"
+      - "127.0.0.1:${WEB_PORT:-8081}:8080"
     depends_on:
       - api
 
   prometheus:
     image: docker.io/prom/prometheus:v3
     ports:
-      - "${PROMETHEUS_PORT:-9090}:9090"
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
     volumes:
       - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
@@ -112,7 +112,7 @@ services:
   grafana:
     image: docker.io/grafana/grafana:13.2
     ports:
-      - "${GRAFANA_PORT:-3000}:3000"
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
     volumes:
       - ./docker/grafana/datasources.yaml:/etc/grafana/provisioning/datasources/datasources.yaml:ro
       - ./docker/grafana/dashboards.yaml:/etc/grafana/provisioning/dashboards/dashboards.yaml:ro
